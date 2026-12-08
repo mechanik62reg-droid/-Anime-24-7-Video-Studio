@@ -1,0 +1,22 @@
+name: Build anime teaser
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Render vertical video with music
+        run: |
+          mkdir -p output
+          ffmpeg -y -f lavfi -i "color=c=0x080b24:s=720x1280:r=30:d=10" -f lavfi -i "aevalsrc=0.12*sin(2*PI*110*t)+0.07*sin(2*PI*220*t)+0.045*sin(2*PI*440*t)*if(gt(mod(t\,0.5)\,0.08)\,0\,1):s=44100:d=10" -filter_complex "[0:v]drawbox=x='(w-400)/2+100*sin(t*2)':y='(h-400)/2+80*cos(t*2)':w=400:h=400:color=0x175fff@0.3:t=fill,drawbox=x='(w-180)/2+140*sin(t*3)':y='(h-180)/2+120*cos(t*3)':w=180:h=180:color=0xff295b@0.65:t=fill,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='ANIME 24/7':fontsize=72:fontcolor=white:x=(w-text_w)/2:y=280,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='POWER AWAKENS':fontsize=34:fontcolor=0x63cfff:x=(w-text_w)/2:y=890,format=yuv420p[v]" -map "[v]" -map 1:a -c:v libx264 -preset veryfast -crf 22 -c:a aac -b:a 160k -shortest -movflags +faststart output/anime247_teaser.mp4
+      - name: Upload MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: anime247-video
+          path: output/anime247_teaser.mp4
