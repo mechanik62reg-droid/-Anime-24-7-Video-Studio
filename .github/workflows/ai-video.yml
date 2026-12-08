@@ -1,0 +1,40 @@
+name: AI anime video (Replicate GPU)
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'Replicate owner/model (text-to-video with prompt input)'
+        required: true
+        type: string
+      prompt:
+        description: 'English anime video prompt'
+        required: true
+        default: 'Original anime swordsman in a rainy neon city, blue energy awakening, dynamic cinematic action, high quality hand drawn anime, no text, vertical composition'
+        type: string
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
+      REPLICATE_MODEL: ${{ inputs.model }}
+      VIDEO_PROMPT: ${{ inputs.prompt }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check GPU provider token
+        run: |
+          if [ -z "$REPLICATE_API_TOKEN" ]; then
+            echo "::error::Add REPLICATE_API_TOKEN in repository Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+      - name: Generate AI clip
+        run: python3 scripts/replicate_video.py
+      - name: Normalize vertical video
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ffmpeg -y -i output/ai_raw.mp4 -vf "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,format=yuv420p" -r 30 -c:v libx264 -crf 22 -preset fast -an -t 15 output/anime247_ai_vertical.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anime247-ai-video
+          path: output/anime247_ai_vertical.mp4
